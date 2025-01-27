@@ -33,17 +33,86 @@ class PixelPerfectGenerator {
     return `${width}x${height} pixel art, ${bits}-bit color depth. ${basePrompt}. Strict requirements: exact pixel dimensions ${width}x${height}, ${bits}-bit color depth, no anti-aliasing, pixel-perfect alignment, sharp pixel edges`;
   }
 
+  extractUniqueColors(imageData) {
+    const colors = new Set();
+    const data = imageData.data;
+    
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      colors.add(`rgb(${r},${g},${b})`);
+    }
+    
+    return Array.from(colors);
+  }
+
+  createColorPalette(colors) {
+    const palette = document.createElement('div');
+    palette.className = 'color-palette';
+    
+    colors.forEach(color => {
+      const swatch = document.createElement('div');
+      swatch.className = 'color-swatch';
+      swatch.style.backgroundColor = color;
+      swatch.setAttribute('data-color', color);
+      palette.appendChild(swatch);
+    });
+    
+    return palette;
+  }
+
+  get2BitPalette() {
+    return [
+      'rgb(0,0,0)',      // Black
+      'rgb(255,0,0)',    // Red
+      'rgb(0,255,0)',    // Green
+      'rgb(255,255,255)' // White
+    ];
+  }
+
+  findClosestColor(r, g, b, palette) {
+    let minDistance = Infinity;
+    let closestColor = palette[0];
+    
+    for (const color of palette) {
+      const [pr, pg, pb] = color.match(/\d+/g).map(Number);
+      const distance = Math.sqrt(
+        Math.pow(r - pr, 2) +
+        Math.pow(g - pg, 2) +
+        Math.pow(b - pb, 2)
+      );
+      
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestColor = color;
+      }
+    }
+    
+    return closestColor;
+  }
+
   mapToColorDepth(imageData, bits) {
     const data = imageData.data;
-    const colors = Math.pow(2, bits);
-    const factor = colors / 256;
+    
+    if (bits === 2) {
+      const palette = this.get2BitPalette();
+      for (let i = 0; i < data.length; i += 4) {
+        const closestColor = this.findClosestColor(data[i], data[i + 1], data[i + 2], palette);
+        const [r, g, b] = closestColor.match(/\d+/g).map(Number);
+        data[i] = r;
+        data[i + 1] = g;
+        data[i + 2] = b;
+      }
+    } else {
+      const colors = Math.pow(2, bits);
+      const factor = colors / 256;
 
-    for (let i = 0; i < data.length; i += 4) {
-      // Map each RGB component to the selected color depth
-      data[i] = Math.floor(Math.floor(data[i] * factor) / factor);     // R
-      data[i + 1] = Math.floor(Math.floor(data[i + 1] * factor) / factor); // G
-      data[i + 2] = Math.floor(Math.floor(data[i + 2] * factor) / factor); // B
-      // Alpha channel remains unchanged
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = Math.floor(Math.floor(data[i] * factor) / factor);
+        data[i + 1] = Math.floor(Math.floor(data[i + 1] * factor) / factor);
+        data[i + 2] = Math.floor(Math.floor(data[i + 2] * factor) / factor);
+      }
     }
 
     return imageData;
@@ -52,9 +121,7 @@ class PixelPerfectGenerator {
   handle1BitColor(imageData) {
     const data = imageData.data;
     for (let i = 0; i < data.length; i += 4) {
-      // Convert to grayscale first
       const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
-      // Threshold at 128 for black and white
       const value = avg > 128 ? 255 : 0;
       data[i] = data[i + 1] = data[i + 2] = value;
     }
@@ -90,7 +157,6 @@ class PixelPerfectGenerator {
       ctx.imageSmoothingEnabled = false; 
       ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
       
-      // Apply color depth mapping
       let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const bits = parseInt(this.bitsSelect.value);
       
@@ -101,6 +167,13 @@ class PixelPerfectGenerator {
       }
       
       ctx.putImageData(imageData, 0, 0);
+      
+      if (bits <= 6) { 
+        const uniqueColors = this.extractUniqueColors(imageData);
+        const palette = this.createColorPalette(uniqueColors);
+        container.appendChild(palette);
+      }
+      
       canvas.classList.add('loaded');
       this.loading.classList.add('hidden');
       container.dataset.loaded = 'true';  
