@@ -1,18 +1,19 @@
 class PixelPerfectGenerator {
   constructor() {
+    this.promptSettings = {
+      includePixelArt: true,
+      includeDimensions: true, 
+      includeBitDepth: true,
+      includeRequirements: true
+    };
     this.initElements();
     this.bindEvents();
     this.imageCounter = 0;
     this.originalImages = new Map(); 
-    this.promptSettings = {
-      includePixelArt: true,
-      includeDimensions: true,
-      includeBitDepth: true,
-      includeRequirements: true
-    };
   }
 
   initElements() {
+    // Get main UI elements
     this.promptInput = document.getElementById('prompt');
     this.widthInput = document.getElementById('width');
     this.heightInput = document.getElementById('height');
@@ -21,18 +22,28 @@ class PixelPerfectGenerator {
     this.loading = document.getElementById('loading');
     this.gallery = document.getElementById('gallery');
     
+    // Get advanced settings elements
     this.toggleAdvancedBtn = document.querySelector('.toggle-advanced');
     this.advancedOptions = document.querySelector('.advanced-options');
     
-    Object.keys(this.promptSettings).forEach(setting => {
-      const toggle = document.getElementById(`toggle-${this.kebabCase(setting)}`);
+    // Initialize toggle switches
+    const toggles = {
+      'pixel-art': 'includePixelArt',
+      'dimensions': 'includeDimensions',
+      'bit-depth': 'includeBitDepth',
+      'requirements': 'includeRequirements'
+    };
+
+    // Set up each toggle switch
+    for (const [toggleId, settingKey] of Object.entries(toggles)) {
+      const toggle = document.getElementById(`toggle-${toggleId}`);
       if (toggle) {
-        toggle.checked = this.promptSettings[setting];
+        toggle.checked = this.promptSettings[settingKey];
         toggle.addEventListener('change', (e) => {
-          this.promptSettings[setting] = e.target.checked;
+          this.promptSettings[settingKey] = e.target.checked;
         });
       }
-    });
+    }
   }
 
   kebabCase(str) {
