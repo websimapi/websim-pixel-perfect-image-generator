@@ -33,6 +33,34 @@ class PixelPerfectGenerator {
     return `${width}x${height} pixel art, ${bits}-bit color depth. ${basePrompt}. Strict requirements: exact pixel dimensions ${width}x${height}, ${bits}-bit color depth, no anti-aliasing, pixel-perfect alignment, sharp pixel edges`;
   }
 
+  mapToColorDepth(imageData, bits) {
+    const data = imageData.data;
+    const colors = Math.pow(2, bits);
+    const factor = colors / 256;
+
+    for (let i = 0; i < data.length; i += 4) {
+      // Map each RGB component to the selected color depth
+      data[i] = Math.floor(Math.floor(data[i] * factor) / factor);     // R
+      data[i + 1] = Math.floor(Math.floor(data[i + 1] * factor) / factor); // G
+      data[i + 2] = Math.floor(Math.floor(data[i + 2] * factor) / factor); // B
+      // Alpha channel remains unchanged
+    }
+
+    return imageData;
+  }
+
+  handle1BitColor(imageData) {
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      // Convert to grayscale first
+      const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
+      // Threshold at 128 for black and white
+      const value = avg > 128 ? 255 : 0;
+      data[i] = data[i + 1] = data[i + 2] = value;
+    }
+    return imageData;
+  }
+
   createImageContainer(id, promptString) {
     const container = document.createElement('div');
     container.className = 'image-container';
@@ -52,31 +80,30 @@ class PixelPerfectGenerator {
     container.appendChild(saveBtn);
     
     const tempImg = new Image();
-    tempImg.crossOrigin = 'anonymous'; // Enable CORS
     tempImg.style.display = 'none';
-    tempImg.alt = promptString;
-    
-    // Create a safe URL for the image
-    const encodedPrompt = encodeURIComponent(promptString);
-    const imageUrl = `https://image.generator.api/generate?prompt=${encodedPrompt}&width=${canvas.width}&height=${canvas.height}`;
-    tempImg.src = imageUrl;
+    tempImg.crossOrigin = 'anonymous';  
+    tempImg.alt = promptString; 
+    tempImg.src = promptString; 
     
     tempImg.onload = () => {
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      ctx.imageSmoothingEnabled = false;
-      
-      // Draw at full size
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false; 
       ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
       
-      // Now we can safely get the pixel data
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      // Apply color depth mapping
+      let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const bits = parseInt(this.bitsSelect.value);
       
-      // Clear and redraw to ensure pixel-perfect rendering
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (bits === 1) {
+        imageData = this.handle1BitColor(imageData);
+      } else {
+        imageData = this.mapToColorDepth(imageData, bits);
+      }
+      
       ctx.putImageData(imageData, 0, 0);
-      
       canvas.classList.add('loaded');
       this.loading.classList.add('hidden');
+      container.dataset.loaded = 'true';  
       tempImg.remove();
     };
     
@@ -86,32 +113,32 @@ class PixelPerfectGenerator {
 
   async saveImage(imageId) {
     const canvas = document.getElementById(imageId);
-    if (!canvas) return;
+    const container = canvas.closest('.image-container');
+    
+    if (!canvas || !container.dataset.loaded) {
+      console.error('Canvas not found or image not loaded');
+      return;
+    }
 
     try {
-      const blob = await new Promise((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (blob) {
-            resolve(blob);
-          } else {
-            reject(new Error('Failed to create blob'));
-          }
-        }, 'image/png');
-      });
+      const ctx = canvas.getContext('2d');
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      ctx.putImageData(imageData, 0, 0);
       
-      // Create download link
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pixel-art-${canvas.width}x${canvas.height}-${Date.now()}.png`;
-      
-      // Trigger download
-      document.body.appendChild(a);
-      a.click();
-      
-      // Cleanup
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          throw new Error('Failed to create blob from canvas');
+        }
+        
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pixel-art-${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 'image/png');
     } catch (err) {
       console.error('Failed to save image:', err);
       alert('Failed to save image. Please try again.');
@@ -135,20 +162,11 @@ class PixelPerfectGenerator {
         console.error('Image generation timed out');
         this.loading.classList.add('hidden');
         alert('Failed to generate image. Please try again.');
-        container.remove();
       }
     }, 15000);
 
     tempImg.addEventListener('load', () => {
       clearTimeout(errorTimeout);
-    });
-
-    tempImg.addEventListener('error', () => {
-      clearTimeout(errorTimeout);
-      console.error('Image generation failed');
-      this.loading.classList.add('hidden');
-      alert('Failed to generate image. Please try again.');
-      container.remove();
     });
 
     this.gallery.insertBefore(container, this.gallery.firstChild);
