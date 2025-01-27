@@ -37,36 +37,46 @@ class PixelPerfectGenerator {
     const container = document.createElement('div');
     container.className = 'image-container';
     
-    const img = document.createElement('img');
-    img.id = id;
-    img.className = 'generated-image';
-    img.alt = promptString;
-    img.src = promptString;
+    // Create a canvas element for pixel-perfect rendering
+    const canvas = document.createElement('canvas');
+    canvas.id = id;
+    canvas.className = 'generated-image';
+    canvas.width = parseInt(this.widthInput.value);
+    canvas.height = parseInt(this.heightInput.value);
     
     const saveBtn = document.createElement('button');
     saveBtn.className = 'save-btn';
     saveBtn.textContent = 'Save Image';
     saveBtn.dataset.imageId = id;
     
-    container.appendChild(img);
+    container.appendChild(canvas);
     container.appendChild(saveBtn);
     
+    // Create a hidden image element to load the initial image
+    const tempImg = document.createElement('img');
+    tempImg.style.display = 'none';
+    tempImg.src = promptString;
+    
+    // When the temporary image loads, draw it to the canvas with exact dimensions
+    tempImg.onload = () => {
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false; // Disable anti-aliasing for sharp pixels
+      ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
+      canvas.classList.add('loaded');
+      this.loading.classList.add('hidden');
+      tempImg.remove(); // Clean up the temporary image
+    };
+    
+    container.appendChild(tempImg);
     return container;
   }
 
   async saveImage(imageId) {
-    const img = document.getElementById(imageId);
-    if (!img) return;
+    const canvas = document.getElementById(imageId);
+    if (!canvas) return;
 
     try {
-      // Create a canvas to get the image data
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      ctx.drawImage(img, 0, 0);
-      
-      // Convert to blob
+      // Convert canvas directly to blob
       const blob = await new Promise(resolve => {
         canvas.toBlob(resolve, 'image/png');
       });
@@ -86,11 +96,6 @@ class PixelPerfectGenerator {
     }
   }
 
-  handleImageLoad(img) {
-    img.classList.add('loaded');
-    this.loading.classList.add('hidden');
-  }
-
   generateImage() {
     if (!this.promptInput.value.trim()) {
       alert('Please enter an image prompt');
@@ -101,14 +106,11 @@ class PixelPerfectGenerator {
     const promptString = this.generatePromptString();
     const id = `generated-image-${this.imageCounter++}`;
     const container = this.createImageContainer(id, promptString);
-    const img = container.querySelector('img');
-
-    // Add load event listener before adding to DOM
-    img.addEventListener('load', () => this.handleImageLoad(img));
     
     // Add error handling with 15-second delay
+    const tempImg = container.querySelector('img');
     let errorTimeout = setTimeout(() => {
-      if (!img.complete || img.naturalWidth === 0) {
+      if (!tempImg.complete || tempImg.naturalWidth === 0) {
         console.error('Image generation timed out');
         this.loading.classList.add('hidden');
         alert('Failed to generate image. Please try again.');
@@ -116,7 +118,7 @@ class PixelPerfectGenerator {
     }, 15000);
 
     // Clear timeout if image loads successfully
-    img.addEventListener('load', () => {
+    tempImg.addEventListener('load', () => {
       clearTimeout(errorTimeout);
     });
 
