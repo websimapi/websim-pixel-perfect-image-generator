@@ -53,6 +53,7 @@ class PixelPerfectGenerator {
     
     const tempImg = new Image();
     tempImg.style.display = 'none';
+    tempImg.crossOrigin = 'anonymous';  
     tempImg.alt = promptString; 
     tempImg.src = promptString; 
     
@@ -62,6 +63,7 @@ class PixelPerfectGenerator {
       ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
       canvas.classList.add('loaded');
       this.loading.classList.add('hidden');
+      container.dataset.loaded = 'true';  
       tempImg.remove();
     };
     
@@ -71,21 +73,32 @@ class PixelPerfectGenerator {
 
   async saveImage(imageId) {
     const canvas = document.getElementById(imageId);
-    if (!canvas) return;
+    const container = canvas.closest('.image-container');
+    
+    if (!canvas || !container.dataset.loaded) {
+      console.error('Canvas not found or image not loaded');
+      return;
+    }
 
     try {
-      const blob = await new Promise(resolve => {
-        canvas.toBlob(resolve, 'image/png');
-      });
+      const ctx = canvas.getContext('2d');
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      ctx.putImageData(imageData, 0, 0);
       
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pixel-art-${Date.now()}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          throw new Error('Failed to create blob from canvas');
+        }
+        
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pixel-art-${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 'image/png');
     } catch (err) {
       console.error('Failed to save image:', err);
       alert('Failed to save image. Please try again.');
