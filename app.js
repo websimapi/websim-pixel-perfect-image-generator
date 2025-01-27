@@ -75,6 +75,19 @@ class PixelPerfectGenerator {
     ];
   }
 
+  get3BitPalette() {
+    return [
+      'rgb(0,0,0)',      // Black
+      'rgb(255,0,0)',    // Red
+      'rgb(0,255,0)',    // Green
+      'rgb(0,0,255)',    // Blue
+      'rgb(255,255,0)',  // Yellow
+      'rgb(255,0,255)',  // Magenta
+      'rgb(0,255,255)',  // Cyan
+      'rgb(255,255,255)' // White
+    ];
+  }
+
   get4BitPalette() {
     return [
       'rgb(0,0,0)',      // Black
@@ -120,28 +133,24 @@ class PixelPerfectGenerator {
   mapToColorDepth(imageData, bits) {
     const data = imageData.data;
     
+    if (bits === 1) {
+      return this.handle1BitColor(imageData);
+    }
+    
     if (bits === 2) {
       const palette = this.get2BitPalette();
-      for (let i = 0; i < data.length; i += 4) {
-        const closestColor = this.findClosestColor(data[i], data[i + 1], data[i + 2], palette);
-        const [r, g, b] = closestColor.match(/\d+/g).map(Number);
-        data[i] = r;
-        data[i + 1] = g;
-        data[i + 2] = b;
-      }
+      this.mapToPalette(data, palette);
+    } else if (bits === 3) {
+      const palette = this.get3BitPalette();
+      this.mapToPalette(data, palette);
     } else if (bits === 4) {
       const palette = this.get4BitPalette();
-      for (let i = 0; i < data.length; i += 4) {
-        const closestColor = this.findClosestColor(data[i], data[i + 1], data[i + 2], palette);
-        const [r, g, b] = closestColor.match(/\d+/g).map(Number);
-        data[i] = r;
-        data[i + 1] = g;
-        data[i + 2] = b;
-      }
+      this.mapToPalette(data, palette);
     } else {
+      // For 5-bit through 24-bit, use mathematical color reduction
       const colors = Math.pow(2, bits);
       const factor = 256 / (colors - 1);
-
+      
       for (let i = 0; i < data.length; i += 4) {
         data[i] = Math.round(Math.round(data[i] / factor) * factor);
         data[i + 1] = Math.round(Math.round(data[i + 1] / factor) * factor);
@@ -150,6 +159,21 @@ class PixelPerfectGenerator {
     }
 
     return imageData;
+  }
+
+  mapToPalette(data, palette) {
+    for (let i = 0; i < data.length; i += 4) {
+      const closestColor = this.findClosestColor(
+        data[i],
+        data[i + 1],
+        data[i + 2],
+        palette
+      );
+      const [r, g, b] = closestColor.match(/\d+/g).map(Number);
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+    }
   }
 
   handle1BitColor(imageData) {
@@ -194,12 +218,7 @@ class PixelPerfectGenerator {
       let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const bits = parseInt(this.bitsSelect.value);
       
-      if (bits === 1) {
-        imageData = this.handle1BitColor(imageData);
-      } else {
-        imageData = this.mapToColorDepth(imageData, bits);
-      }
-      
+      imageData = this.mapToColorDepth(imageData, bits);
       ctx.putImageData(imageData, 0, 0);
       
       if (bits <= 6) { 
