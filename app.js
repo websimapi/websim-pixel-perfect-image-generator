@@ -52,18 +52,23 @@ class PixelPerfectGenerator {
     container.appendChild(saveBtn);
     
     const tempImg = new Image();
+    tempImg.crossOrigin = 'anonymous'; // Enable CORS
     tempImg.style.display = 'none';
-    tempImg.alt = promptString; 
-    tempImg.src = promptString; 
+    tempImg.alt = promptString;
+    
+    // Create a safe URL for the image
+    const encodedPrompt = encodeURIComponent(promptString);
+    const imageUrl = `https://image.generator.api/generate?prompt=${encodedPrompt}&width=${canvas.width}&height=${canvas.height}`;
+    tempImg.src = imageUrl;
     
     tempImg.onload = () => {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.imageSmoothingEnabled = false;
       
-      // First, draw at full size
+      // Draw at full size
       ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
       
-      // Get the pixel data
+      // Now we can safely get the pixel data
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       
       // Clear and redraw to ensure pixel-perfect rendering
@@ -83,20 +88,9 @@ class PixelPerfectGenerator {
     const canvas = document.getElementById(imageId);
     if (!canvas) return;
 
-    // Create a new canvas to ensure we save at the exact dimensions
-    const saveCanvas = document.createElement('canvas');
-    saveCanvas.width = canvas.width;
-    saveCanvas.height = canvas.height;
-    
-    const ctx = saveCanvas.getContext('2d', { willReadFrequently: true });
-    ctx.imageSmoothingEnabled = false;
-    
-    // Copy the original canvas content
-    ctx.drawImage(canvas, 0, 0);
-
     try {
       const blob = await new Promise((resolve, reject) => {
-        saveCanvas.toBlob((blob) => {
+        canvas.toBlob((blob) => {
           if (blob) {
             resolve(blob);
           } else {
@@ -141,11 +135,20 @@ class PixelPerfectGenerator {
         console.error('Image generation timed out');
         this.loading.classList.add('hidden');
         alert('Failed to generate image. Please try again.');
+        container.remove();
       }
     }, 15000);
 
     tempImg.addEventListener('load', () => {
       clearTimeout(errorTimeout);
+    });
+
+    tempImg.addEventListener('error', () => {
+      clearTimeout(errorTimeout);
+      console.error('Image generation failed');
+      this.loading.classList.add('hidden');
+      alert('Failed to generate image. Please try again.');
+      container.remove();
     });
 
     this.gallery.insertBefore(container, this.gallery.firstChild);
