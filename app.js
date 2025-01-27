@@ -200,16 +200,37 @@ class PixelPerfectGenerator {
       return this.handle1BitColor(imageData);
     }
     
+    // First analyze image to determine optimal palette if needed
+    const uniqueColors = this.extractUniqueColors(imageData);
+    let palette;
+    
     if (bits === 2) {
-      const palette = this.get2BitPalette();
+      palette = this.analyze2BitPalette(uniqueColors);
       this.mapToPalette(data, palette);
     } else if (bits === 3) {
-      const palette = this.get3BitPalette();
+      palette = this.analyze3BitPalette(uniqueColors);
       this.mapToPalette(data, palette);
     } else if (bits === 4) {
-      const palette = this.get4BitPalette();
+      palette = this.analyze4BitPalette(uniqueColors);
+      this.mapToPalette(data, palette);
+    } else if (bits === 5) {
+      const colors = 32;
+      palette = this.analyzeNBitPalette(uniqueColors, colors);
+      this.mapToPalette(data, palette);
+    } else if (bits === 6) {
+      const colors = 64;
+      palette = this.analyzeNBitPalette(uniqueColors, colors);
+      this.mapToPalette(data, palette);
+    } else if (bits === 7) {
+      const colors = 128;
+      palette = this.analyzeNBitPalette(uniqueColors, colors);
+      this.mapToPalette(data, palette);
+    } else if (bits === 8) {
+      const colors = 256;
+      palette = this.analyzeNBitPalette(uniqueColors, colors);
       this.mapToPalette(data, palette);
     } else {
+      // For higher bit depths, use standard quantization
       const colors = Math.pow(2, bits);
       const factor = 256 / (colors - 1);
       
@@ -221,6 +242,123 @@ class PixelPerfectGenerator {
     }
 
     return imageData;
+  }
+
+  analyzeNBitPalette(uniqueColors, targetColorCount) {
+    // Convert uniqueColors from rgb strings to arrays of numbers
+    const colorArrays = uniqueColors.map(color => {
+      const [r, g, b] = color.match(/\d+/g).map(Number);
+      return [r, g, b];
+    });
+
+    // Use k-means clustering to find optimal palette
+    return this.kMeansClustering(colorArrays, targetColorCount).map(color => 
+      `rgb(${Math.round(color[0])},${Math.round(color[1])},${Math.round(color[2])})`
+    );
+  }
+
+  analyze2BitPalette(uniqueColors) {
+    // If image has 4 or fewer colors, use those
+    if (uniqueColors.length <= 4) {
+      return uniqueColors;
+    }
+    return this.analyzeNBitPalette(uniqueColors, 4);
+  }
+
+  analyze3BitPalette(uniqueColors) {
+    if (uniqueColors.length <= 8) {
+      return uniqueColors;
+    }
+    return this.analyzeNBitPalette(uniqueColors, 8);
+  }
+
+  analyze4BitPalette(uniqueColors) {
+    if (uniqueColors.length <= 16) {
+      return uniqueColors;
+    }
+    return this.analyzeNBitPalette(uniqueColors, 16);
+  }
+
+  kMeansClustering(colors, k, maxIterations = 50) {
+    // Initialize centroids randomly from the input colors
+    let centroids = colors
+      .sort(() => Math.random() - 0.5)
+      .slice(0, k)
+      .map(color => [...color]);
+
+    for (let iteration = 0; iteration < maxIterations; iteration++) {
+      // Assign points to nearest centroid
+      const clusters = new Array(k).fill().map(() => []);
+      
+      colors.forEach(color => {
+        let minDist = Infinity;
+        let closestCentroid = 0;
+        
+        centroids.forEach((centroid, i) => {
+          const dist = this.colorDistance(color, centroid);
+          if (dist < minDist) {
+            minDist = dist;
+            closestCentroid = i;
+          }
+        });
+        
+        clusters[closestCentroid].push(color);
+      });
+
+      // Calculate new centroids
+      const newCentroids = clusters.map(cluster => {
+        if (cluster.length === 0) {
+          // If a cluster is empty, pick a random color
+          return colors[Math.floor(Math.random() * colors.length)];
+        }
+        
+        const sum = cluster.reduce((acc, color) => {
+          return [
+            acc[0] + color[0],
+            acc[1] + color[1],
+            acc[2] + color[2]
+          ];
+        }, [0, 0, 0]);
+        
+        return [
+          sum[0] / cluster.length,
+          sum[1] / cluster.length,
+          sum[2] / cluster.length
+        ];
+      });
+
+      // Check for convergence
+      const centroidChange = centroids.reduce((acc, centroid, i) => {
+        return acc + this.colorDistance(centroid, newCentroids[i]);
+      }, 0);
+
+      centroids = newCentroids;
+
+      if (centroidChange < 1) {
+        break;
+      }
+    }
+
+    return centroids;
+  }
+
+  colorDistance(color1, color2) {
+    // Using weighted Euclidean distance for better perceptual color matching
+    const rMean = (color1[0] + color2[0]) / 2;
+    const r = color1[0] - color2[0];
+    const g = color1[1] - color2[1];
+    const b = color1[2] - color2[2];
+    
+    // Weights based on human perception
+    const rWeight = 2 + rMean / 256;
+    const gWeight = 4.0;
+    const bWeight = 2 + (255 - rMean) / 256;
+    
+    return Math.sqrt(
+      rWeight * r * r +
+      gWeight * g * g +
+      bWeight * b * b
+    );
   }
 
   mapToPalette(data, palette) {
