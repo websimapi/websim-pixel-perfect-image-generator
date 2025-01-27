@@ -1,0 +1,54 @@
+<html>
+<head>
+  <title>Pixel Perfect Image Generator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Pixel Perfect Image Generator</h1>
+    
+    <div class="controls">
+      <div class="input-group">
+        <label for="prompt">Image Prompt:</label>
+        <textarea id="prompt" placeholder="Describe the image you want to generate..."></textarea>
+      </div>
+
+      <div class="settings">
+        <div class="input-group">
+          <label for="width">Width (px):</label>
+          <input type="number" id="width" value="256" min="64" max="1024" step="64">
+        </div>
+
+        <div class="input-group">
+          <label for="height">Height (px):</label>
+          <input type="number" id="height" value="256" min="64" max="1024" step="64">
+        </div>
+
+        <div class="input-group">
+          <label for="bits">Color Depth:</label>
+          <select id="bits">
+            <option value="1">1-bit (Black & White)</option>
+            <option value="4">4-bit (16 Colors)</option>
+            <option value="8">8-bit (256 Colors)</option>
+            <option value="16">16-bit (65,536 Colors)</option>
+            <option value="24" selected>24-bit (16.7M Colors)</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="generate">Generate Image</button>
+    </div>
+
+    <div id="output">
+      <div id="loading" class="hidden">
+        <div class="spinner"></div>
+        <p>Generating your pixel perfect image...</p>
+      </div>
+      <div id="gallery"></div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
