@@ -3,6 +3,7 @@ class PixelPerfectGenerator {
     this.initElements();
     this.bindEvents();
     this.imageCounter = 0;
+    this.originalImages = new Map(); // Store original image data
   }
 
   initElements() {
@@ -186,6 +187,39 @@ class PixelPerfectGenerator {
     return imageData;
   }
 
+  createColorDepthControls() {
+    const controls = document.createElement('div');
+    controls.className = 'color-depth-controls';
+    
+    const bitDepths = [
+      { value: 24, label: '24-bit' },
+      { value: 16, label: '16-bit' },
+      { value: 8, label: '8-bit' },
+      { value: 7, label: '7-bit' },
+      { value: 6, label: '6-bit' },
+      { value: 5, label: '5-bit' },
+      { value: 4, label: '4-bit' },
+      { value: 3, label: '3-bit' },
+      { value: 2, label: '2-bit' },
+      { value: 1, label: '1-bit' }
+    ];
+
+    const originalBtn = document.createElement('button');
+    originalBtn.className = 'depth-btn original-btn';
+    originalBtn.textContent = 'Original';
+    controls.appendChild(originalBtn);
+
+    bitDepths.forEach(({ value, label }) => {
+      const btn = document.createElement('button');
+      btn.className = 'depth-btn';
+      btn.textContent = label;
+      btn.dataset.bits = value;
+      controls.appendChild(btn);
+    });
+
+    return controls;
+  }
+
   createImageContainer(id, promptString) {
     const container = document.createElement('div');
     container.className = 'image-container';
@@ -196,13 +230,32 @@ class PixelPerfectGenerator {
     canvas.width = parseInt(this.widthInput.value);
     canvas.height = parseInt(this.heightInput.value);
     
+    const controls = this.createColorDepthControls();
+    
     const saveBtn = document.createElement('button');
     saveBtn.className = 'save-btn';
     saveBtn.textContent = 'Save Image';
     saveBtn.dataset.imageId = id;
     
     container.appendChild(canvas);
+    container.appendChild(controls);
     container.appendChild(saveBtn);
+    
+    // Add event listeners for color depth controls
+    controls.addEventListener('click', (e) => {
+      if (e.target.classList.contains('depth-btn')) {
+        const buttons = controls.querySelectorAll('.depth-btn');
+        buttons.forEach(btn => btn.classList.remove('active'));
+        e.target.classList.add('active');
+
+        if (e.target.classList.contains('original-btn')) {
+          this.restoreOriginalImage(id);
+        } else {
+          const bits = parseInt(e.target.dataset.bits);
+          this.transformColorDepth(id, bits);
+        }
+      }
+    });
     
     const tempImg = new Image();
     tempImg.style.display = 'none';
@@ -215,6 +268,11 @@ class PixelPerfectGenerator {
       ctx.imageSmoothingEnabled = false; 
       ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
       
+      // Store original image data
+      const originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      this.originalImages.set(id, originalImageData);
+      
+      // Apply initial color depth
       let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const bits = parseInt(this.bitsSelect.value);
       
@@ -235,6 +293,57 @@ class PixelPerfectGenerator {
     
     container.appendChild(tempImg);
     return container;
+  }
+
+  transformColorDepth(imageId, bits) {
+    const canvas = document.getElementById(imageId);
+    const container = canvas.closest('.image-container');
+    const ctx = canvas.getContext('2d');
+    
+    // Get original image data
+    const originalImageData = this.originalImages.get(imageId);
+    if (!originalImageData) return;
+    
+    // Create a copy of the original image data
+    const newImageData = new ImageData(
+      new Uint8ClampedArray(originalImageData.data),
+      originalImageData.width,
+      originalImageData.height
+    );
+    
+    // Apply color depth transformation
+    const transformedImageData = this.mapToColorDepth(newImageData, bits);
+    ctx.putImageData(transformedImageData, 0, 0);
+    
+    // Remove existing color palette if any
+    const existingPalette = container.querySelector('.color-palette');
+    if (existingPalette) {
+      container.removeChild(existingPalette);
+    }
+    
+    // Add new color palette if applicable
+    if (bits <= 6) {
+      const uniqueColors = this.extractUniqueColors(transformedImageData);
+      const palette = this.createColorPalette(uniqueColors);
+      container.appendChild(palette);
+    }
+  }
+
+  restoreOriginalImage(imageId) {
+    const canvas = document.getElementById(imageId);
+    const container = canvas.closest('.image-container');
+    const ctx = canvas.getContext('2d');
+    
+    const originalImageData = this.originalImages.get(imageId);
+    if (!originalImageData) return;
+    
+    ctx.putImageData(originalImageData, 0, 0);
+    
+    // Remove existing color palette
+    const existingPalette = container.querySelector('.color-palette');
+    if (existingPalette) {
+      container.removeChild(existingPalette);
+    }
   }
 
   async saveImage(imageId) {
