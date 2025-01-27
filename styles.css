@@ -196,9 +196,46 @@ button:active {
   background: #f8fafc;
   border-radius: 8px;
   border: 1px solid #e2e8f0;
+  max-height: 140px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e0 #f8fafc;
+}
+
+.color-palette::-webkit-scrollbar {
+  width: 8px;
+}
+
+.color-palette::-webkit-scrollbar-track {
+  background: #f8fafc;
+  border-radius: 4px;
+}
+
+.color-palette::-webkit-scrollbar-thumb {
+  background-color: #cbd5e0;
+  border-radius: 4px;
+  border: 2px solid #f8fafc;
+}
+
+.color-palette::-webkit-scrollbar-thumb:hover {
+  background-color: #a0aec0;
+}
+
+.color-palette.scrollable::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: linear-gradient(to top, #f8fafc, transparent);
+  pointer-events: none;
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
 }
 
 .color-swatch {
+  flex: 0 0 32px;
   width: 32px;
   height: 32px;
   border-radius: 4px;

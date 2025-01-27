@@ -59,6 +59,10 @@ class PixelPerfectGenerator {
       palette.appendChild(swatch);
     });
     
+    if (colors.length > 14) {
+      palette.classList.add('scrollable');
+    }
+    
     return palette;
   }
 
