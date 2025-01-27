@@ -63,6 +63,43 @@
         </div>
       </div>
 
+      <div class="advanced-settings">
+        <button class="toggle-advanced" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 6V12M12 12V18M12 12H18M12 12H6"></path>
+          </svg>
+          Advanced Settings
+        </button>
+        <div class="advanced-options hidden">
+          <div class="prompt-toggles">
+            <div class="toggle-group">
+              <label>
+                <input type="checkbox" id="toggle-pixel-art" checked>
+                Include "pixel art" in prompt
+              </label>
+            </div>
+            <div class="toggle-group">
+              <label>
+                <input type="checkbox" id="toggle-dimensions" checked>
+                Include dimensions in prompt
+              </label>
+            </div>
+            <div class="toggle-group">
+              <label>
+                <input type="checkbox" id="toggle-bit-depth" checked>
+                Include color depth in prompt
+              </label>
+            </div>
+            <div class="toggle-group">
+              <label>
+                <input type="checkbox" id="toggle-requirements" checked>
+                Include strict requirements
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <button id="generate">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>

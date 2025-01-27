@@ -3,7 +3,13 @@ class PixelPerfectGenerator {
     this.initElements();
     this.bindEvents();
     this.imageCounter = 0;
-    this.originalImages = new Map(); // Store original image data
+    this.originalImages = new Map(); 
+    this.promptSettings = {
+      includePixelArt: true,
+      includeDimensions: true,
+      includeBitDepth: true,
+      includeRequirements: true
+    };
   }
 
   initElements() {
@@ -14,6 +20,26 @@ class PixelPerfectGenerator {
     this.generateBtn = document.getElementById('generate');
     this.loading = document.getElementById('loading');
     this.gallery = document.getElementById('gallery');
+    
+    this.toggleAdvancedBtn = document.querySelector('.toggle-advanced');
+    this.advancedOptions = document.querySelector('.advanced-options');
+    
+    Object.keys(this.promptSettings).forEach(setting => {
+      const toggle = document.getElementById(`toggle-${this.kebabCase(setting)}`);
+      if (toggle) {
+        toggle.checked = this.promptSettings[setting];
+        toggle.addEventListener('change', (e) => {
+          this.promptSettings[setting] = e.target.checked;
+        });
+      }
+    });
+  }
+
+  kebabCase(str) {
+    return str
+      .replace(/([a-z])([A-Z])/g, '$1-$2')
+      .replace(/[\s_]+/g, '-')
+      .toLowerCase();
   }
 
   bindEvents() {
@@ -23,6 +49,11 @@ class PixelPerfectGenerator {
         this.saveImage(e.target.dataset.imageId);
       }
     });
+    
+    this.toggleAdvancedBtn.addEventListener('click', () => {
+      this.advancedOptions.classList.toggle('hidden');
+      this.toggleAdvancedBtn.classList.toggle('active');
+    });
   }
 
   generatePromptString() {
@@ -31,7 +62,27 @@ class PixelPerfectGenerator {
     const height = this.heightInput.value;
     const bits = this.bitsSelect.value;
 
-    return `${width}x${height} pixel art, ${bits}-bit color depth. ${basePrompt}. Strict requirements: exact pixel dimensions ${width}x${height}, ${bits}-bit color depth, no anti-aliasing, pixel-perfect alignment, sharp pixel edges`;
+    let promptParts = [];
+
+    promptParts.push(basePrompt);
+
+    if (this.promptSettings.includeDimensions) {
+      promptParts.unshift(`${width}x${height}`);
+    }
+
+    if (this.promptSettings.includePixelArt) {
+      promptParts.push('pixel art');
+    }
+
+    if (this.promptSettings.includeBitDepth) {
+      promptParts.push(`${bits}-bit color depth`);
+    }
+
+    if (this.promptSettings.includeRequirements) {
+      promptParts.push(`Strict requirements: exact pixel dimensions ${width}x${height}, ${bits}-bit color depth, no anti-aliasing, pixel-perfect alignment, sharp pixel edges`);
+    }
+
+    return promptParts.join(', ');
   }
 
   extractUniqueColors(imageData) {
@@ -148,7 +199,6 @@ class PixelPerfectGenerator {
       const palette = this.get4BitPalette();
       this.mapToPalette(data, palette);
     } else {
-      // For 5-bit through 24-bit, use mathematical color reduction
       const colors = Math.pow(2, bits);
       const factor = 256 / (colors - 1);
       
@@ -241,7 +291,6 @@ class PixelPerfectGenerator {
     container.appendChild(controls);
     container.appendChild(saveBtn);
     
-    // Add event listeners for color depth controls
     controls.addEventListener('click', (e) => {
       if (e.target.classList.contains('depth-btn')) {
         const buttons = controls.querySelectorAll('.depth-btn');
@@ -268,11 +317,9 @@ class PixelPerfectGenerator {
       ctx.imageSmoothingEnabled = false; 
       ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
       
-      // Store original image data
       const originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       this.originalImages.set(id, originalImageData);
       
-      // Apply initial color depth
       let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const bits = parseInt(this.bitsSelect.value);
       
@@ -300,28 +347,23 @@ class PixelPerfectGenerator {
     const container = canvas.closest('.image-container');
     const ctx = canvas.getContext('2d');
     
-    // Get original image data
     const originalImageData = this.originalImages.get(imageId);
     if (!originalImageData) return;
     
-    // Create a copy of the original image data
     const newImageData = new ImageData(
       new Uint8ClampedArray(originalImageData.data),
       originalImageData.width,
       originalImageData.height
     );
     
-    // Apply color depth transformation
     const transformedImageData = this.mapToColorDepth(newImageData, bits);
     ctx.putImageData(transformedImageData, 0, 0);
     
-    // Remove existing color palette if any
     const existingPalette = container.querySelector('.color-palette');
     if (existingPalette) {
       container.removeChild(existingPalette);
     }
     
-    // Add new color palette if applicable
     if (bits <= 6) {
       const uniqueColors = this.extractUniqueColors(transformedImageData);
       const palette = this.createColorPalette(uniqueColors);
@@ -339,7 +381,6 @@ class PixelPerfectGenerator {
     
     ctx.putImageData(originalImageData, 0, 0);
     
-    // Remove existing color palette
     const existingPalette = container.querySelector('.color-palette');
     if (existingPalette) {
       container.removeChild(existingPalette);
