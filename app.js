@@ -75,6 +75,27 @@ class PixelPerfectGenerator {
     ];
   }
 
+  get4BitPalette() {
+    return [
+      'rgb(0,0,0)',      // Black
+      'rgb(128,0,0)',    // Dark Red
+      'rgb(0,128,0)',    // Dark Green
+      'rgb(128,128,0)',  // Dark Yellow
+      'rgb(0,0,128)',    // Dark Blue
+      'rgb(128,0,128)',  // Dark Magenta
+      'rgb(0,128,128)',  // Dark Cyan
+      'rgb(192,192,192)', // Light Gray
+      'rgb(128,128,128)', // Dark Gray
+      'rgb(255,0,0)',    // Bright Red
+      'rgb(0,255,0)',    // Bright Green
+      'rgb(255,255,0)',  // Bright Yellow
+      'rgb(0,0,255)',    // Bright Blue
+      'rgb(255,0,255)',  // Bright Magenta
+      'rgb(0,255,255)',  // Bright Cyan
+      'rgb(255,255,255)' // White
+    ];
+  }
+
   findClosestColor(r, g, b, palette) {
     let minDistance = Infinity;
     let closestColor = palette[0];
@@ -108,14 +129,23 @@ class PixelPerfectGenerator {
         data[i + 1] = g;
         data[i + 2] = b;
       }
+    } else if (bits === 4) {
+      const palette = this.get4BitPalette();
+      for (let i = 0; i < data.length; i += 4) {
+        const closestColor = this.findClosestColor(data[i], data[i + 1], data[i + 2], palette);
+        const [r, g, b] = closestColor.match(/\d+/g).map(Number);
+        data[i] = r;
+        data[i + 1] = g;
+        data[i + 2] = b;
+      }
     } else {
       const colors = Math.pow(2, bits);
-      const factor = colors / 256;
+      const factor = 256 / (colors - 1);
 
       for (let i = 0; i < data.length; i += 4) {
-        data[i] = Math.floor(Math.floor(data[i] * factor) / factor);
-        data[i + 1] = Math.floor(Math.floor(data[i + 1] * factor) / factor);
-        data[i + 2] = Math.floor(Math.floor(data[i + 2] * factor) / factor);
+        data[i] = Math.round(Math.round(data[i] / factor) * factor);
+        data[i + 1] = Math.round(Math.round(data[i + 1] / factor) * factor);
+        data[i + 2] = Math.round(Math.round(data[i + 2] / factor) * factor);
       }
     }
 
