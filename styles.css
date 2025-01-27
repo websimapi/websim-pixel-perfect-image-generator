@@ -126,8 +126,8 @@ button:hover {
   opacity: 0;
   transition: opacity 0.3s ease;
   margin-bottom: 1rem;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: pixelated;  
+  image-rendering: crisp-edges;  
 }
 
 .generated-image.loaded {
