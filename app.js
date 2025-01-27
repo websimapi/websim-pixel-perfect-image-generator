@@ -53,17 +53,25 @@ class PixelPerfectGenerator {
     
     const tempImg = new Image();
     tempImg.style.display = 'none';
-    tempImg.crossOrigin = 'anonymous';  
     tempImg.alt = promptString; 
     tempImg.src = promptString; 
     
     tempImg.onload = () => {
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = false; 
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
+      
+      // First, draw at full size
       ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
+      
+      // Get the pixel data
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      
+      // Clear and redraw to ensure pixel-perfect rendering
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.putImageData(imageData, 0, 0);
+      
       canvas.classList.add('loaded');
       this.loading.classList.add('hidden');
-      container.dataset.loaded = 'true';  
       tempImg.remove();
     };
     
@@ -73,32 +81,43 @@ class PixelPerfectGenerator {
 
   async saveImage(imageId) {
     const canvas = document.getElementById(imageId);
-    const container = canvas.closest('.image-container');
+    if (!canvas) return;
+
+    // Create a new canvas to ensure we save at the exact dimensions
+    const saveCanvas = document.createElement('canvas');
+    saveCanvas.width = canvas.width;
+    saveCanvas.height = canvas.height;
     
-    if (!canvas || !container.dataset.loaded) {
-      console.error('Canvas not found or image not loaded');
-      return;
-    }
+    const ctx = saveCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = false;
+    
+    // Copy the original canvas content
+    ctx.drawImage(canvas, 0, 0);
 
     try {
-      const ctx = canvas.getContext('2d');
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      ctx.putImageData(imageData, 0, 0);
+      const blob = await new Promise((resolve, reject) => {
+        saveCanvas.toBlob((blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error('Failed to create blob'));
+          }
+        }, 'image/png');
+      });
       
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          throw new Error('Failed to create blob from canvas');
-        }
-        
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `pixel-art-${Date.now()}.png`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 'image/png');
+      // Create download link
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pixel-art-${canvas.width}x${canvas.height}-${Date.now()}.png`;
+      
+      // Trigger download
+      document.body.appendChild(a);
+      a.click();
+      
+      // Cleanup
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Failed to save image:', err);
       alert('Failed to save image. Please try again.');
